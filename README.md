@@ -101,3 +101,6 @@ Cada negocio elige su tipo de tarjeta desde el panel de Firmely ("Tipo de tarjet
 - **Puntos**: la caja escribe el monto de la compra; el cliente gana 1 punto por cada `pesosPerPoint` pesos (se multiplica en días dobles) y canjea cualquiera de los premios del catálogo (hasta 8, cada uno con su costo en puntos).
 
 API de caja en modo puntos: `POST /api/:slug/scan {code, amount}` (amount 0 = solo consultar saldo) y `POST /api/:slug/redeem {code, rewardId}`. Los pases de Apple/Google muestran el saldo y la barra hacia el siguiente premio. Cambiar de tipo reinicia los saldos a 0; los bonos de cumpleaños y referidos solo aplican a sellos.
+
+## Seguridad: registro de teléfonos existentes
+`POST /api/:slug/register` con un teléfono ya registrado responde `{existing:true, message}` **sin datos del miembro ni código de tarjeta** (hallazgo FIR-2026-00002 de VDP.DO), y limita esas consultas a 5 por hora por IP y negocio. Para devolverle la tarjeta a un cliente, el personal usa el panel del negocio (botones "Copiar enlace Apple/Google", `GET /api/:slug/customers/:id/card`, solo admin).

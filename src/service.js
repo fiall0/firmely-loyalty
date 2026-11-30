@@ -151,8 +151,9 @@ function createService({ db, secret, now = () => new Date(), hooks = {} }) {
     const extra = cfg.referral.enabled ? { referralCode: undefined } : {};
     const existing = db.prepare('SELECT * FROM customers WHERE business_id = ? AND phone_norm = ?').get(b.id, norm);
     if (existing) {
-      if (cfg.referral.enabled) extra.referralCode = refCodeFor(b.slug, existing.id);
-      return { customer: publicCustomer(b, existing), code: codeFor(b.slug, existing.id), existing: true, ...extra };
+      // No se devuelve nada del miembro (ni el código de su tarjeta): quien consulta no ha demostrado que el número es suyo.
+      // Para recuperarla, la caja entrega el enlace desde el panel (GET /customers/:id/card).
+      return { existing: true, message: 'Este número ya tiene una tarjeta. Si la perdiste, pídela en caja y te la reenviamos.' };
     }
     let bday = null;
     if (cfg.birthday.enabled && birthday) {
@@ -171,6 +172,14 @@ function createService({ db, secret, now = () => new Date(), hooks = {} }) {
     hook('customerChanged', { business: b, customer: publicCustomer(b, c), reason: 'register' });
     if (cfg.referral.enabled) extra.referralCode = refCodeFor(b.slug, c.id);
     return { customer: publicCustomer(b, c), code: codeFor(b.slug, c.id), existing: false, ...extra };
+  }
+
+  /** Enlaces de la tarjeta de un cliente, para que el personal se los reenvíe (requiere clave de admin). */
+  function cardLinks(b, id, base) {
+    const c = loadCustomer(b, id);
+    const code = codeFor(b.slug, c.id);
+    const q = encodeURIComponent(code);
+    return { code, apple: `${base}/api/${b.slug}/pass.pkpass?code=${q}`, google: `${base}/api/${b.slug}/google-wallet?code=${q}`, caja: `${base}/caja/${b.slug}?code=${q}` };
   }
 
   function listCustomers(b, q) {
@@ -702,7 +711,7 @@ function createService({ db, secret, now = () => new Date(), hooks = {} }) {
     listBusinesses, updateBusiness, regenerateKeys, deleteBusiness,
     getSettings, updateSettings, metrics, runAutomations, extraInfo, proximity, refCodeFor,
     createBusiness, getBusiness, roleFor, codeFor, brandOf, customerFromCode, publicCustomer,
-    register, listCustomers, getCustomer, scan, redeem,
+    register, cardLinks, listCustomers, getCustomer, scan, redeem,
     updateCustomer, resetVisits, deleteCustomer, stats, sendNotice, withSampleCustomer,
   };
 }

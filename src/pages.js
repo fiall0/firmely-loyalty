@@ -60,6 +60,7 @@ const slug=${JSON.stringify(b.slug)};
 document.getElementById('f').addEventListener('submit',async(ev)=>{ev.preventDefault();const e=document.getElementById('e');e.textContent='';
 const r=await fetch('/api/'+slug+'/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:document.getElementById('n').value,phone:document.getElementById('p').value,consent:document.getElementById('c').checked,ref:new URLSearchParams(location.search).get('ref')||undefined,birthday:(document.getElementById('bd')&&document.getElementById('bd').value&&document.getElementById('bm').value)?document.getElementById('bm').value+'-'+document.getElementById('bd').value:undefined})});
 const j=await r.json();if(!r.ok){e.textContent=j.message||'Error';return}
+if(j.existing){e.textContent=j.message;return}
 document.getElementById('f').hidden=true;document.querySelector('.hero p.sub').hidden=false;document.getElementById('ok').hidden=false;
 document.getElementById('code').textContent=j.code;document.getElementById('caja').href='/caja/'+slug+'?code='+encodeURIComponent(j.code);
 const sh=document.getElementById('share');if(sh&&j.referralCode){const link=location.origin+'/r/'+slug+'?ref='+j.referralCode;sh.hidden=false;document.getElementById('refLink').textContent=link;document.getElementById('copyRef').onclick=async()=>{try{if(navigator.share){await navigator.share({url:link,title:document.title})}else{await navigator.clipboard.writeText(link);document.getElementById('copyRef').textContent='¡Copiado!'}}catch(e){}}}

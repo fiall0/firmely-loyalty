@@ -60,8 +60,18 @@ function createApp(svc, { apple, google, firmelyKey, loyaltyUrl = process.env.LO
       mode: cfg.mode, ...(cfg.mode === 'points' ? { points: cfg.points } : {}),
       minHoursBetweenVisits: b.min_hours_between_visits, maxNoticesPerMonth: b.max_notices_per_month });
   });
+  // Consultas sobre teléfonos ya registrados: máximo 5 por hora por IP y negocio (frena la enumeración de miembros).
+  const existHits = new Map();
   r.post('/register', registerLimit, (req, res) => {
     const out = svc.register(req.biz, req.body || {});
+    if (out.existing) {
+      const hour = Math.floor(Date.now() / 3600000);
+      const key = `${req.ip}:${req.biz.slug}:${hour}`;
+      const n = (existHits.get(key) || 0) + 1;
+      existHits.set(key, n);
+      if (existHits.size > 5000) for (const k of existHits.keys()) if (!k.endsWith(`:${hour}`)) existHits.delete(k);
+      if (n > 5) throw new HttpError(429, 'too_many', 'Demasiados intentos. Intenta más tarde o pide tu tarjeta en caja.');
+    }
     res.status(out.existing ? 200 : 201).json(out);
   });
 
@@ -155,6 +165,8 @@ function createApp(svc, { apple, google, firmelyKey, loyaltyUrl = process.env.LO
     res.json({ customers: svc.listCustomers(req.biz, req.query.q) }));
   r.get('/customers/:id', need('admin'), (req, res) =>
     res.json(svc.getCustomer(req.biz, Number(req.params.id))));
+  r.get('/customers/:id/card', need('admin'), (req, res) =>
+    res.json(svc.cardLinks(req.biz, Number(req.params.id), `${req.protocol}://${req.get('host')}`)));
   r.patch('/customers/:id', need('admin'), (req, res) =>
     res.json(svc.updateCustomer(req.biz, Number(req.params.id), req.body || {}, req.actor)));
   r.post('/customers/:id/reset', need('admin'), (req, res) =>

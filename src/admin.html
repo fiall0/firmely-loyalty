@@ -158,6 +158,8 @@ input[type=number]{width:84px}
             <div class="stepper"><button class="sq" id="minus" aria-label="Restar una visita">−</button><span class="num" id="eVisits"></span><button class="sq" id="plus" aria-label="Sumar una visita">+</button></div>
           </div>
           <div class="two"><button class="alt" id="addVisit">Sumar visita</button><button class="alt" id="redeem">Canjear premio</button></div>
+          <div class="two"><button class="alt" id="linkApple">Copiar enlace Apple</button><button class="alt" id="linkGoogle">Copiar enlace Google</button></div>
+          <span class="small">Si el cliente perdió su tarjeta, cópiale el enlace y envíaselo (WhatsApp o mensaje). Solo el personal puede obtenerlo.</span>
           <button class="btn" id="save" style="height:52px;font-size:16px">Guardar cambios</button>
           <div class="ok" id="eOk" hidden></div><div class="bad" id="eErr" hidden></div>
           <span class="small">El pase del cliente se actualiza solo. Cada cambio queda en el historial con fecha y usuario.</span>
@@ -395,6 +397,16 @@ async function act(path, okText) {
 $('scanBtn').onclick = () => FirmelyScan.open({ slug: SLUG, headers: () => ({ 'x-api-key': KEY, 'x-actor': 'admin' }), onChange: () => Promise.all([loadList(), loadStats()]).catch(() => {}) });
 $('addVisit').onclick = () => act('/scan', 'Visita sumada.');
 $('redeem').onclick = () => act('/redeem', 'Premio canjeado. Su tarjeta vuelve a 0.');
+async function copyLink(which) {
+  show($('eErr')); show($('eOk'));
+  try {
+    const j = await api('/customers/' + cur.id + '/card');
+    await navigator.clipboard.writeText(j[which]);
+    show($('eOk'), 'Enlace copiado. Pégalo en un mensaje al cliente.');
+  } catch (e) { show($('eErr'), e.message || 'No se pudo copiar el enlace.'); }
+}
+$('linkApple').onclick = () => copyLink('apple');
+$('linkGoogle').onclick = () => copyLink('google');
 $('askReset').onclick = () => { $('confirm').hidden = false; $('askReset').hidden = true; $('confirmDel').hidden = true; $('askDelete').hidden = false; };
 $('askDelete').onclick = () => { $('dName').textContent = cur ? cur.name : ''; $('confirmDel').hidden = false; $('askDelete').hidden = true; $('confirm').hidden = true; $('askReset').hidden = false; };
 $('noDelete').onclick = () => { $('confirmDel').hidden = true; $('askDelete').hidden = false; };

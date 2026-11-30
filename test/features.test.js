@@ -124,7 +124,9 @@ test('referidos: se paga al amigo hacer su primera visita, una sola vez; enlace 
   const ana = reg(s.svc, s.b, 'Ana', '8095550101');
   assert.equal(ana.referralCode, undefined, 'apagado: no hay código');
   s.svc.updateSettings(s.b(), { referral: { enabled: true, referrerBonus: 1, newBonus: 1 } }, 'admin');
-  const a2 = reg(s.svc, s.b, 'Ana', '8095550101');
+  // un registro repetido ya no devuelve datos ni códigos; el código de referido se obtiene por el servicio
+  assert.equal(reg(s.svc, s.b, 'Ana', '8095550101').referralCode, undefined);
+  const a2 = { referralCode: s.svc.refCodeFor(s.b().slug, ana.customer.id) };
   assert.match(a2.referralCode, /^\d+\.[\w-]{8}$/);
   const forged = reg(s.svc, s.b, 'Falso', '8095550103', { ref: `${ana.customer.id}.AAAAAAAA` });
   assert.equal(s.db.prepare('SELECT referred_by FROM customers WHERE id = ?').get(forged.customer.id).referred_by, null);

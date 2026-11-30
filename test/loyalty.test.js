@@ -24,7 +24,11 @@ test('registro: normaliza teléfono, exige consentimiento y no duplica', () => {
   assert.equal(a.existing, false);
   const again = reg(svc, b, 'Otro nombre', '1-809-555-0101');
   assert.equal(again.existing, true);
-  assert.equal(again.customer.id, a.customer.id);
+  // un teléfono ya registrado no revela nada del miembro ni el código de su tarjeta
+  assert.equal(again.code, undefined);
+  assert.equal(again.customer, undefined);
+  assert.equal(JSON.stringify(again).includes('Carlos'), false);
+  assert.equal(svc.cardLinks(b, a.customer.id, 'https://x.test').code, a.code);
   assert.throws(() => svc.register(b, { name: 'X Y', phone: '8095550101', consent: false }), /datos/);
   assert.throws(() => reg(svc, b, 'Ana', '123'), /Teléfono/);
 });

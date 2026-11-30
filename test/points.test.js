@@ -80,3 +80,32 @@ test('validaciones de puntos y cambio de tipo reinicia saldos', async () => {
     assert.equal(back.body.business.mode, 'stamps');
   } finally { t.server.close(); }
 });
+
+test('VDP FIR-2026-00002: registrar un teléfono existente no revela datos ni el código; el enlace lo da solo el admin', async () => {
+  const t = boot();
+  try {
+    const c = await t.j('POST', '/firmely/api/businesses', { name: 'Café Seguro', slug: 'cafe-seguro' }, KEY);
+    const { staff, admin } = c.body.keys;
+    const first = await t.j('POST', '/api/cafe-seguro/register', { name: 'PenTest Card', phone: '8095550199', consent: true });
+    assert.equal(first.status, 201);
+    const again = await t.j('POST', '/api/cafe-seguro/register', { name: 'Attacker Name', phone: '8095550199', consent: true });
+    assert.equal(again.status, 200);
+    assert.equal(again.body.existing, true);
+    assert.equal(again.body.code, undefined);
+    assert.equal(again.body.customer, undefined);
+    assert.equal(JSON.stringify(again.body).includes('PenTest'), false);
+    // el pase no se puede pedir sin el código
+    assert.equal((await fetch(`${t.url}/api/cafe-seguro/pass.pkpass`)).status >= 400, true);
+    // enlace de la tarjeta: sin clave y con clave de caja, no; con admin, sí
+    const id = first.body.customer.id;
+    assert.equal((await fetch(`${t.url}/api/cafe-seguro/customers/${id}/card`)).status, 401);
+    assert.equal((await fetch(`${t.url}/api/cafe-seguro/customers/${id}/card`, { headers: { 'x-api-key': staff } })).status, 401);
+    const ok = await fetch(`${t.url}/api/cafe-seguro/customers/${id}/card`, { headers: { 'x-api-key': admin } });
+    assert.equal(ok.status, 200);
+    assert.equal((await ok.json()).code, first.body.code);
+    // límite de consultas de teléfonos existentes: a la sexta, 429
+    let last;
+    for (let i = 0; i < 6; i++) last = await t.j('POST', '/api/cafe-seguro/register', { name: 'X Y', phone: '8095550199', consent: true });
+    assert.equal(last.status, 429);
+  } finally { t.server.close(); }
+});
